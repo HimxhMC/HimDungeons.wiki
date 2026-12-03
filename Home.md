@@ -1,756 +1,502 @@
-# HimDungeons 插件 Wiki / Plugin Wiki
+# HimDungeons Wiki
 
-> 程序化地牢生成器 
-> Procedural Dungeon Generator 
-
----
+> 程序化地牢生成器 · 脚本化玩法 · 生态开放
+> Procedural Dungeon Generator · Scriptable Gameplay · Open Ecosystem
 
 ## 目录 / Table of Contents
 
-1. 插件简介 / Introduction
-2. 安装 / Installation
-3. 目录结构 / Directory Structure
-4. 命令 / Commands
-5. 权限 / Permissions
-6. 快速开始 / Quick Start
-7. 房间设置 / Room Setup
-8. 全局配置 / Global Config
-9. 实例配置 / Instance Config
-10. 编辑器 GUI / Editor GUI
-11. 钩子 / Hooks
-12. 多语言 / i18n
-13. 软依赖 / Soft Dependencies
-14. 高级功能 / Advanced
-15. 常见问题 / FAQ
+- [1. 产品定位 / Positioning](#1-产品定位--positioning)
+- [2. 快速开始 / Quick Start](#2-快速开始--quick-start)
+- [3. 目录结构 / File Layout](#3-目录结构--file-layout)
+- [4. 命令 / Commands](#4-命令--commands)
+- [5. 权限 / Permissions](#5-权限--permissions)
+- [6. 全局配置 / Global Config](#6-全局配置--global-config)
+- [7. 地牢配置 / Dungeon Config](#7-地牢配置--dungeon-config)
+- [8. 房间配置 / Room Config](#8-房间配置--room-config)
+- [9. 装饰 / Decorations](#9-装饰--decorations)
+- [10. 战利品 / Loot](#10-战利品--loot)
+- [11. 玩法配方 / Playstyle Recipes](#11-玩法配方--playstyle-recipes)
+- [12. 扩展 API / Extension API](#12-扩展-api--extension-api)
+- [13. attrs 共享上下文 / Shared attrs](#13-attrs-共享上下文--shared-attrs)
+- [14. HimDSL 脚本 / Scripting](#14-himdsl-脚本--scripting)
+- [15. 常见问题 / FAQ](#15-常见问题--faq)
+- [16. 已知限制 / Known Limitations](#16-已知限制--known-limitations)
 
 ---
 
-## 1. 插件简介 / Introduction
+## 1. 产品定位 / Positioning
 
-**中文：**
-HimDungeons 是一个程序化地牢生成器。你准备一堆房间模板（`.schem` + `_door.yml`），插件运行时用深度优先 + 广度优先算法随机拼接房间，生成从 `start` 到 `boss` 的主路径和分支，未连通的门用 `fallback` 封堵，最终在独立虚空世界里粘贴出完整地牢并传送玩家进入。
+HimDungeons 是一个 **程序化地牢生成器**：它不预置固定地图，而是把「房间原理图 + 单文件配置」组合成可重玩的地牢实例，支持多人、计时、Boss、奖励、排行榜与脚本化玩法。
+HimDungeons is a **procedural dungeon generator**: instead of fixed maps, it composes reusable room schematics plus single-file configuration into replayable dungeon instances, with multiplayer, timers, bosses, rewards, leaderboards, and scripted gameplay.
 
-**English:**
-HimDungeons is a procedural dungeon generator. You prepare room templates (`.schem` + `_door.yml`), and the plugin randomly stitches them together at runtime using DFS + BFS algorithms to build a main path from `start` to `boss` plus branches. Unconnected doors are sealed with `fallback` rooms. The final dungeon is pasted into an isolated void world and players are teleported in.
+它面向三类用户：**服主**（改配置就能开新玩法）、**地图作者**（做房间/装饰原理图）、**开发者**（用 API / 钩子 / HimDSL 深度定制）。
+It targets three audiences: **server owners** (new gameplay by editing config), **map makers** (room / decoration schematics), and **developers** (deep customization via API, hooks, and HimDSL).
 
-**核心特性 / Key Features：**
-- 自动房间拼接，每次不同 / Automatic room stitching, unique every run
-- Sponge v2/v3 原理图，不依赖 WorldEdit / Sponge v2/v3 schematics, no WorldEdit dependency
-- 每实例独立配置 / Per-instance config
-- 23 个生命周期钩子 / 23 lifecycle hooks
-- SQLite 背包备份 / SQLite inventory backup
-- 中英双语 + 客户端语言自动切换 / Bilingual + client-locale switching
-- 完整 GUI 编辑器 / Full GUI editor
+设计原则是「**内容便宜、扩展安全、运行不卡服**」：世界池复用、异步生成、NMS 直写粘贴、快照式 GUI，都是为了把成本压到最低。
+The design principles are "**cheap content, safe extension, no server lag**": world pooling, async generation, NMS direct paste, and snapshot-based GUI all exist to minimize cost.
 
 ---
 
-## 2. 安装 / Installation
+## 2. 快速开始 / Quick Start
 
-**中文：**
+1. 把 `HimDungeons-6.0.jar` 放进 `plugins/`，启动一次服务器生成默认配置。
+Place `HimDungeons-6.0.jar` into `plugins/`, start the server once to generate the default configuration.
+2. 创建第一个地牢：`/dg create mydungeon`。
+Create your first dungeon: `/dg create mydungeon`.
+3. 用 `/dg edit` 打开编辑器，往 `rooms/` 里放房间原理图与 `.yml`，配置门、箱子、出生点。
+Use `/dg edit` to open the editor, put room schematics and `.yml` files into `rooms/`, and configure doors, chests, and spawn points.
+4. 启动：`/dg start mydungeon`，或打开启动 GUI 点击地牢。
+Start it with `/dg start mydungeon`, or open the start GUI and click the dungeon.
+5. 需要脚本玩法时，把 `.himdsl` 放进 `plugins/HimDungeons/himdsl/`，用 `/dg script run <路径>` 执行。
+For scripted gameplay, put `.himdsl` files into `plugins/HimDungeons/himdsl/` and run them with `/dg script run <path>`.
 
-要求：Paper/Spigot 1.20+，Java 21+。
-把 `HimDungeons-4.0.jar` 放进 `plugins/`，启动服务器即可。首次启动会自动生成 `config.yml`、`lang/`、`example_dungeon/`、`backup.db`。
-
-**English:**
-
-Requirements: Paper/Spigot 1.20+, Java 21+.
-Drop `HimDungeons-4.0.jar` into `plugins/` and start the server. On first launch it generates `config.yml`, `lang/`, `example_dungeon/`, and `backup.db`.
-
-验证 / Verify:
-
-```
-/dg help
-```
+依赖：Paper/Spigot 1.20+（推荐 Paper），Java 21。可选软依赖：PlaceholderAPI、Vault、Parties、Slimefun、MythicMobs、HimDSL。
+Requirements: Paper/Spigot 1.20+ (Paper recommended), Java 21. Optional soft-dependencies: PlaceholderAPI, Vault, Parties, Slimefun, MythicMobs, HimDSL.
 
 ---
 
-## 3. 目录结构 / Directory Structure
-
-**中文：**
+## 3. 目录结构 / File Layout
 
 ```
 plugins/HimDungeons/
-├── config.yml              全局配置 / Global config
-├── backup.db               背包备份 / Inventory backup
-├── lang/
-│   ├── zh_CN.yml
-│   └── en_US.yml
-└── <地牢名>/
-    ├── config.yml          实例配置 / Instance config
-    ├── stats.yml           通关统计 / Stats
-    ├── code/               脚本 / Scripts
-    └── rooms/              房间 / Rooms
-        ├── start/*.schem
-        ├── boss/*.schem
-        ├── fallback/*.schem
-        └── 其他普通房间 / normal rooms
+├─ config.yml                 # 全局配置 / global config
+├─ lang/                      # 语言文件 / language files
+├─ <dungeon>/                 # 一个地牢 / one dungeon
+│  ├─ config.yml              # 地牢配置 / dungeon config
+│  ├─ rooms/                  # 房间原理图 + 配置 / schematics + room yml
+│  ├─ decorations/            # 装饰原理图 / decoration schematics
+│  └─ code/                   # 地牢脚本（启动时自动跑）/ dungeon scripts
+└─ himdsl/                    # 内置脚本根目录 / embedded script root
+   └─ onServerLoad.himdsl     # 启动时自动执行（可选）/ optional
 ```
 
-**English:**
-
-Room files per room / 每个房间的文件：
-- `xxx.schem` / `xxx.schematic` — 原理图本体 / schematic body
-- `xxx_door.yml` — 门锚点 / door anchors
-- `xxx_chest.yml` — 宝箱 / chest loot
-- `xxx_spawn.yml` — 出生点 / spawn point (start / boss)
-- `xxx_checkpoint.yml` — 存档点 / checkpoint (normal rooms)
-
-房间类型由前缀决定 / Room type determined by prefix:
-- `start*` 起始房 / start room
-- `boss*` Boss 房 / boss room
-- `fallback*` 封堵房 / fallback room
-- 其他 / others → 普通房 / normal room
-
-子目录递归扫描，`rooms/combat/a.schem` 的 baseName 为 `combat/a`。
-Subdirectories are scanned recursively; `rooms/combat/a.schem` → baseName `combat/a`.
+世界池世界名为 `himdungeons_pool_<dungeon>_<id>`，实例世界名由配置 `fileName` 决定。
+Pool worlds are named `himdungeons_pool_<dungeon>_<id>`; instance world names come from `fileName`.
 
 ---
 
 ## 4. 命令 / Commands
 
-**中文：**主命令 `/dg`，别名 `/dungeon`、`/himdungeons`。
-**English:** Main command `/dg`, aliases `/dungeon`, `/himdungeons`.
+主命令 `/himdungeons`，别名 `/dungeon`、`/dg`。
+Main command `/himdungeons`, aliases `/dungeon`, `/dg`.
 
-### 玩家命令 / Player Commands
-
-| 命令 / Command | 权限 / Permission | 说明 / Description |
+| 命令 / Command | 说明 / Description | 权限 / Permission |
 |---|---|---|
-| `/dg start` | `himdungeons.start` | 打开选择 GUI / Open selection GUI |
-| `/dg start <地牢>` | `himdungeons.start` | 单人进入 / Enter solo |
-| `/dg start <地牢> multi` | `himdungeons.start` | 附近 3 格潜行玩家组队 / Group nearby sneaking players |
-| `/dg start <地牢> party` | `himdungeons.start` | 通过 Parties 组队 / Party via Parties |
-| `/dg start party confirm` | `himdungeons.start` | 确认加入 / Confirm join |
-| `/dg leave` | `himdungeons.leave` | 离开 / Leave |
-| `/dg leaderboard <地牢>` | `himdungeons.start` | 排行榜 / Leaderboard |
-| `/dg help` | — | 帮助 / Help |
+| `/dg start <dungeon> [mode]` | 启动地牢 / start a dungeon | `himdungeons.start` |
+| `/dg leave` | 离开地牢 / leave | `himdungeons.leave` |
+| `/dg edit` | 打开编辑 GUI / open editor GUI | `himdungeons.admin` |
+| `/dg create <name>` | 创建地牢 / create a dungeon | `himdungeons.admin` |
+| `/dg reload [dungeon]` | 重载配置 / reload config | `himdungeons.admin` |
+| `/dg list` | 列出地牢 / list dungeons | `himdungeons.admin` |
+| `/dg kick <player>` | 踢出玩家 / kick a player | `himdungeons.admin` |
+| `/dg forceend` | 强制结束 / force end | `himdungeons.admin` |
+| `/dg validate` | 校验配置 / validate config | `himdungeons.admin` |
+| `/dg lang <code>` | 切换语言 / switch language | `himdungeons.admin` |
+| `/dg setlobby` | 设置大厅 / set lobby | `himdungeons.admin` |
+| `/dg leaderboard` | 排行榜 GUI / leaderboard GUI | `himdungeons.start` |
+| `/dg stats` | 统计信息 / statistics | `himdungeons.admin` |
+| `/dg instances` | 运行实例管理 / running instances | `himdungeons.admin` |
+| `/dg migrate` | 配置迁移 / migrate config | `himdungeons.admin` |
+| `/dg pool regen` | 重建世界池 / regenerate world pool | `himdungeons.admin` |
+| `/dg script <run\|list\|level\|reload\|debug\|code>` | HimDSL 脚本 / scripts | `himdungeons.admin` |
+| `/dg debug clear` | 清除调试可视化 / clear debug visuals | `himdungeons.admin` |
+| `/dg blockpos` | 显示选区坐标 / show selection pos | `himdungeons.admin` |
+| `/dg help` | 帮助 / help | `himdungeons.start` |
 
-### 管理员命令 / Admin Commands
-
-| 命令 / Command | 权限 / Permission | 说明 / Description |
-|---|---|---|
-| `/dg edit` | `himdungeons.admin.gui` | 打开编辑器 / Open editor |
-| `/dg edit .RootConfig` | `himdungeons.admin.edit` | 全局配置 / Global config |
-| `/dg edit .RoomList` | `himdungeons.admin.gui` | 地牢列表 / Dungeon list |
-| `/dg edit <地牢>` | `himdungeons.admin.gui` | 实例编辑 / Edit instance |
-| `/dg edit <地牢> config <分类>` | `himdungeons.admin.edit` | 分类配置 / Category config |
-| `/dg edit <地牢> roomConfig` | `himdungeons.admin.edit` | 房间配置 / Room config |
-| `/dg edit <地牢> codeFiles` | `himdungeons.admin.edit` | 脚本文件 / Script files |
-| `/dg create <地牢>` | `himdungeons.admin` | 创建新地牢 / Create dungeon |
-| `/dg reload` | `himdungeons.admin` | 重载全部 / Reload all |
-| `/dg reload <地牢>` | `himdungeons.admin` | 重载单个 / Reload one |
-| `/dg list` | `himdungeons.admin` | 运行中实例 / Running instances |
-| `/dg kick <玩家>` | `himdungeons.admin` | 踢出玩家 / Kick player |
-| `/dg forceend <世界>` | `himdungeons.admin.world` | 强制结束 / Force end |
-| `/dg validate <地牢>` | `himdungeons.admin` | 校验房间 / Validate rooms |
-| `/dg lang <code>` | `himdungeons.admin` | 切语言 / Switch language |
-| `/dg setlobby <地牢>` | `himdungeons.admin` | 用当前位置设大厅 / Set lobby to current position |
-| `/dg blockpos <x> <y> <z>` | `himdungeons.admin` | 相对坐标（调试） / Relative pos (debug) |
+脚本子命令 / script subcommands：`run <路径> [参数]`、`list`、`level <路径> <normal|sandbox|trusted>`、`reload`、`debug on|off`、`code on|off`。
+Script subcommands: `run <path> [args]`, `list`, `level <path> <normal|sandbox|trusted>`, `reload`, `debug on|off`, `code on|off`.
 
 ---
 
 ## 5. 权限 / Permissions
 
-**中文：**权限节点如下。
-**English:** Permission nodes below.
+| 节点 / Node | 默认 / Default | 说明 / Description |
+|---|---|---|
+| `himdungeons.start` | true | 启动地牢 / start dungeons |
+| `himdungeons.leave` | true | 离开地牢 / leave dungeons |
+| `himdungeons.admin` | op | 管理父节点 / admin parent |
+| `himdungeons.admin.gui` | op | 只读管理 GUI / read-only GUI |
+| `himdungeons.admin.edit` | op | 修改配置 / edit config |
+| `himdungeons.admin.world` | op | 世界池 / 强制结束 / pool & force end |
+| `himdungeons.script.edit` | op | 编辑脚本（还需 OP + 创造）/ edit scripts (needs OP + Creative) |
 
-```
-himdungeons.start               默认 true / default true
-himdungeons.leave               默认 true / default true
-himdungeons.admin               默认 op / default op
-  ├── himdungeons.admin.gui     只读 GUI / read-only GUI
-  ├── himdungeons.admin.edit    修改配置 / edit config
-  └── himdungeons.admin.world   测试世界 / test worlds
-himdungeons.*                   全部 / everything
-```
-
----
-
-## 6. 快速开始 / Quick Start
-
-**中文：**
-
-1. `/dg create mydungeon` 创建目录。
-2. 准备 4 个房间：`start`、`boss`、1~2 个普通、1 个 `fallback`。
-3. 创造模式 + OP，拿**木镐**，左键点角 1，右键点角 2。
-4. `/dg edit mydungeon` → 添加房间 → 输入基础名（如 `start/main`）→ 自动导出 `.schem`。
-5. 对准门锚点方块 → 添加门锚点 → 输入 `start/main z+ default 10`。
-6. 用玩家当前位置添加 `_spawn.yml`（start 必须有，boss 也需要）。
-7. 编辑 `structureChoose` 分配权重。
-8. `/dg edit mydungeon` → 生成测试世界 → 验证拼接。
-9. `/dg start mydungeon`。
-
-**English:**
-
-1. Run `/dg create mydungeon`.
-2. Prepare 4 rooms: `start`, `boss`, 1–2 normal, 1 `fallback`.
-3. Creative + OP, hold a **wooden pickaxe**, left-click corner 1, right-click corner 2.
-4. `/dg edit mydungeon` → Add Room → enter base name (e.g. `start/main`) → auto-exports `.schem`.
-5. Aim at a door anchor block → Add Door Anchor → enter `start/main z+ default 10`.
-6. Add `_spawn.yml` using your current position (start and boss both need one).
-7. Edit `structureChoose` to assign weights.
-8. `/dg edit mydungeon` → Generate Test World → verify stitching.
-9. `/dg start mydungeon`.
+脚本编辑的硬性条件：**OP + 创造模式 + `himdungeons.script.edit` + `himdungeons.admin`**。
+Hard requirements for script editing: **OP + Creative + `himdungeons.script.edit` + `himdungeons.admin`**.
 
 ---
 
-## 7. 房间设置 / Room Setup
+## 6. 全局配置 / Global Config
 
-### 7.1 门锚点 / Door Anchors
+`plugins/HimDungeons/config.yml` 主要字段 / key fields：
 
-**中文：**门锚点格式：
-**English:** Door anchor format:
+| 字段 / Key | 说明 / Description |
+|---|---|
+| `configVersion` | 配置版本，升级自动迁移 / auto-migrated |
+| `lang` | 默认语言 `zh_CN` / `en_US` / default language |
+| `language.useClientLocale` | 按客户端 locale 选语言 / pick by client locale |
+| `msgPrefix` | 全局消息前缀 / global message prefix |
+| `generateCooldown` | 生成冷却秒数 / generation cooldown |
+| `scanAndRegisterNewRooms` | 自动扫描新房间 / auto-scan new rooms |
+| `worldPool` | 世界池开关与上限 / pool toggle and cap |
+| `pasteSpeed` | 每 tick 粘贴方块数 / blocks per tick |
+| `schematic.fastPaste` | NMS 快速粘贴 / NMS fast paste |
+| `himdsl.book.page-mode` | 书页分页 `safe` / `compact` / book pagination |
+
+升级后无需删除语言文件：缺失的 key 会在启动或 `/dg reload` 时自动补齐（只增不覆盖）。
+No need to delete language files after upgrades: missing keys are merged automatically on startup or `/dg reload` (add-only).
+
+---
+
+## 7. 地牢配置 / Dungeon Config
+
+`plugins/HimDungeons/<dungeon>/config.yml`，核心节点 `dungeonInstance`。
+`plugins/HimDungeons/<dungeon>/config.yml`, core section `dungeonInstance`.
+
+| 字段 / Key | 说明 / Description |
+|---|---|
+| `displayName` / `fileName` | 显示名 / 世界名 |
+| `msgPrefix` | 实例消息前缀 / instance prefix |
+| `minRoomAmount` / `maxRoomAmount` | 房间数范围 / room count range |
+| `dfsMaxDeep` / `useBfsCheck` | 生成深度 / 连通性校验 |
+| `structureChoose` | 房间权重表 `name: weight` / room weights |
+| `startToBossRoomAmmount` | 起点到 Boss 的距离 / start-to-boss distance |
+| `allowRoomReuse` / `allowDoorReuse` | 房间 / 门复用 |
+| `time` / `dungeonTime` | 实例存活 / 通关时限（秒）/ lifetime / time limit |
+| `difficulty` / `allowMobs` | 难度 / 允许生物 |
+| `bossType` / `bossNbt` / `useMythicMobs` | Boss 配置 / boss config |
+| `keepInventory` / `respawnMode` | 死亡保留背包 / 重生方式 |
+| `lobby` | 大厅坐标 / lobby location |
+| `rewards` | 通关奖励 / clear rewards |
+| `scaleByPartySize` | 按队伍人数缩放 / scale by party size |
+| `timeoutAction` / `failurePenalty` | 超时行为 / 失败惩罚 |
+| `bossBar` / `roomProgress` / `enterTitle` | 表现层 / presentation |
+
+完整字段以 `example_dungeon/config.yml` 为准。
+See `example_dungeon/config.yml` for the full field list.
+
+---
+
+## 8. 房间配置 / Room Config
+
+每个房间由「原理图 + 同名 `.yml`」组成，例如 `combat1.schem` + `combat1.yml`。
+Each room is a schematic plus a same-named `.yml`, e.g. `combat1.schem` + `combat1.yml`.
 
 ```yaml
+type: normal            # normal / start / boss / fallback
+use:
+  inStart: false
+  inMainPath: true
+  inBranch: true
+  inBoss: false
+  inFallback: false
 doors:
-  - x: 3
+  - x: 20
     y: 1
-    z: 7
-    facing: z+
+    z: 10
+    facing: x+        # x+ / x- / z+ / z-
     type: default
     weight: 10
+    target: combat2   # 可选：指定目标房间 / optional
+chests:
+  loot: 1 DIAMOND_BLOCK 32
+spawn: [10, 65, 10]
+checkpoint: [10, 65, 10]
+decorations:
+  - id: pillar
+    structure: pillar
+    probability: 0.4
+    positions: [[5, 64, 5]]
+    replace: false
+    conflicts: [torch]
+    requires: [floor]
+blockEntities:
+  - x: 5
+    y: 64
+    z: 5
+    data: BASE64_NBT
 ```
 
-| 字段 / Field | 中文说明 | English |
-|---|---|---|
-| `x/y/z` | 相对选区 min 角坐标 | Relative to selection min corner |
-| `facing` | 门朝向 `x+/x-/y+/y-/z+/z-` | Door facing |
-| `type` | 门类型，同类型才对接 | Door type; only same types connect |
-| `weight` | 被选中权重，默认 10 | Weight for selection, default 10 |
+`type` 决定房间在玩法中的阶段；`use` 决定它出现在主路径、支线、Boss 区还是兜底。
+`type` decides the gameplay stage; `use` decides whether it appears on the main path, branches, boss area, or as fallback.
 
-**中文：**拼接规则：A.anchor + facingA = B.anchor 且 B.anchor + facingB = A.anchor。即两锚点相邻、朝向相反。
-**English:** Matching rule: A.anchor + facingA = B.anchor AND B.anchor + facingB = A.anchor. i.e. anchors adjacent and facings opposite.
+---
 
-### 7.2 宝箱 / Chests
+## 9. 装饰 / Decorations
 
-**中文：**`_chest.yml` 格式：
-**English:** `_chest.yml` format:
+装饰原理图放在 `<dungeon>/decorations/`，在房间 `.yml` 的 `decorations` 列表里引用。
+Decoration schematics live in `<dungeon>/decorations/` and are referenced from the room `.yml` `decorations` list.
+
+| 字段 / Key | 说明 / Description |
+|---|---|
+| `id` | 装饰唯一 id / unique id |
+| `structure` | 原理图文件名 / schematic name |
+| `probability` | 生成概率 0~1 / spawn chance |
+| `positions` | 相对坐标列表 / relative positions |
+| `replace` | 是否替换已有方块 / replace existing |
+| `conflicts` | 互斥 id / mutually exclusive ids |
+| `requires` | 前置条件（房间/装饰 id）/ prerequisites |
+
+GUI 编辑器支持可视化摆放装饰，并编辑 allow / deny 规则。
+The GUI editor supports visual placement and editing allow / deny rules.
+
+---
+
+## 10. 战利品 / Loot
+
+`chests.loot` 每行格式为 `chance material amount [enchantments]`，由 `ChestFill` 钩子可在写入前改写。
+`chests.loot` lines use `chance material amount [enchantments]`; the `ChestFill` hook can rewrite them before insertion.
 
 ```yaml
 chests:
-  - pos: [3, 1, 5]
-    loot: "50 DIAMOND 1"
-  - pos: [4, 1, 5]
-    loot: "@common"
-  - pos: [7, 8, 9]
-    loot: "@rare 2"
-```
-
-**中文：**`loot` 格式：`<概率 0-100> <Material 名> [数量]`；支持 `@表名 [数量]` 引用战利品表。
-**English:** `loot` format: `<chance 0-100> <Material> [amount]`; supports `@table [count]` to reference loot tables.
-
-### 7.3 出生点 / Spawn Points
-
-**中文：**start 和 boss 房间都需要 `_spawn.yml`；普通房间可选 `_checkpoint.yml`。
-**English:** Both `start` and `boss` rooms need `_spawn.yml`; normal rooms may have `_checkpoint.yml`.
-
-```yaml
-spawn:
-  x: 5
-  y: 1
-  z: 5
-```
-
-### 7.4 房间权重 / Room Weights
-
-**中文：**`structureChoose` 控制每种房间被抽中的概率，键为 baseName，值越大越常出现。
-**English:** `structureChoose` controls room pick probabilities; keys are baseNames, larger values appear more often.
-
-```yaml
-dungeonInstance:
-  structureChoose:
-    start/main: 100
-    combat/straight: 80
-    combat/corner: 60
-    boss/final: 100
-    fallback/wall: 10
-```
-
-### 7.5 生成算法 / Generation Algorithm
-
-**中文：**主路径从 start 深度优先扩展至 `startToBossRoomAmmount` 下限后接 boss；分支从主路径所有空门出发广度优先扩展至 `maxRoomAmount` 或 `dfsMaxDeep` 深度；剩余空门用 fallback 封堵。
-**English:** Main path extends DFS from `start` until reaching the lower bound of `startToBossRoomAmmount`, then attaches `boss`; branches expand BFS from every unused door on the main path until `maxRoomAmount` or `dfsMaxDeep` depth; remaining doors are sealed with `fallback`.
-
----
-
-## 8. 全局配置 / Global Config
-
-**中文：**`config.yml` 关键项：
-**English:** Key entries in `config.yml`:
-
-```yaml
-configVersion: 1          # 配置版本 / config version (do not edit)
-lang: zh_CN               # 全局语言 / global language
-msgPrefix: "&a[HimDungeons] &r"
-language:
-  useClientLocale: false  # 按客户端语言自动切换 / auto switch by client locale
-generateCooldown: 0       # 生成冷却秒 / generate cooldown (s)
-scanAndRegisterNewRooms: true
-keepTestWorld: false      # 保留测试世界 / keep test world
-pasteSpeed: 2000          # 每 tick 粘贴方块数 / blocks per tick
-entityCleanupInterval: 300# 实体清理秒 / entity cleanup (s)
-debugLogToFile: false
-metrics: true
-updateCheck: true
-schematic:
-  readFormat: auto        # auto/sponge_v2/sponge_v3
-  saveFormat: sponge_v3
-```
-
-| 键 / Key | 默认 / Default | 中文说明 | English |
-|---|---|---|---|
-| `configVersion` | `1` | 配置版本，自动迁移 | config version, auto-migrated |
-| `lang` | `zh_CN` | 语言文件代码 | language file code |
-| `msgPrefix` | `&a[HimDungeons] &r` | 全局前缀 | global prefix |
-| `language.useClientLocale` | `false` | 按客户端语言切换 | switch by client locale |
-| `generateCooldown` | `0` | 全局生成冷却 | global generate cooldown |
-| `scanAndRegisterNewRooms` | `true` | 每 10 秒扫描房间 | scan rooms every 10s |
-| `keepTestWorld` | `false` | 保留测试世界 | keep test world |
-| `pasteSpeed` | `2000` | 粘贴性能调优 | paste performance tuning |
-| `entityCleanupInterval` | `300` | 实体清理间隔 | entity cleanup interval |
-| `debugLogToFile` | `false` | Debug 输出到文件 | Debug output to file |
-| `metrics` | `true` | bStats 统计 | bStats metrics |
-| `updateCheck` | `true` | 检查新版本 | check for updates |
-| `schematic.readFormat` | `auto` | 读取格式 | read format |
-| `schematic.saveFormat` | `sponge_v3` | 保存格式 | save format |
-
----
-
-## 9. 实例配置 / Instance Config
-
-**中文：**每个地牢的 `config.yml` 都有 `dungeonInstance` 根节点，所有键可选，缺失时自动补默认值。
-**English:** Every dungeon's `config.yml` has a `dungeonInstance` root node; all keys are optional and defaults are auto-migrated.
-
-### 9.1 基础 / Basic
-
-```yaml
-dungeonInstance:
-  enable: true
-  displayName: "示例地牢"
-  fileName: "example_dungeon"
-  msgPrefix: "&a[示例] &r"     # 实例前缀 / instance prefix
-  lobby: "world,0,64,0,0,0"
-```
-
-**中文：**推荐使用 `/dg setlobby <地牢名>` 命令设置大厅，会自动写入 `world,x,y,z,yaw,pitch`。
-**English:** Use `/dg setlobby <dungeon>` to set the lobby; it automatically writes `world,x,y,z,yaw,pitch`.
-
-### 9.2 生成算法 / Generation
-
-```yaml
-dungeonInstance:
-  minRoomAmount: 5
-  maxRoomAmount: 12
-  dfsMaxDeep: 8
-  useBfsCheck: false
-  useAabb: true
-  disconnectedRoomDistance: 0
-  allowRoomReuse: false
-  allowDoorReuse: false
-  allowFallbackDoorReuse: false
-  startToBossRoomAmmount: "10 10"
-  blockRoomGenerateBlocks: []
-  generatorChoose: []
-  scaleByPartySize: true
-  mobSpawnRate: 1.0
-  maxMobsPerRoom: 30
-```
-
-| 键 / Key | 默认 / Default | 中文说明 | English |
-|---|---|---|---|
-| `minRoomAmount` | `5` | 分支最小房间数 | min rooms for branches |
-| `maxRoomAmount` | `12` | 总房间上限（不含 fallback） | max rooms (excl. fallback) |
-| `dfsMaxDeep` | `8` | 分支最大深度 | max branch depth |
-| `useBfsCheck` | `false` | 生成后连通性检查 | post-generation connectivity check |
-| `useAabb` | `true` | 用 AABB 检测重叠 | use AABB for overlap detection |
-| `disconnectedRoomDistance` | `0` | 房间最小间距（关 AABB 时生效） | min room distance (when AABB off) |
-| `allowRoomReuse` | `false` | 允许房间模板复用 | allow template reuse |
-| `allowDoorReuse` | `false` | 允许门复用 | allow door reuse |
-| `allowFallbackDoorReuse` | `false` | 允许 fallback 门复用 | allow fallback door reuse |
-| `startToBossRoomAmmount` | `"10 10"` | 主路径房间数范围 | main path room count range |
-| `blockRoomGenerateBlocks` | `[]` | 冲突方块类型（关 AABB 时生效） | conflicting blocks (when AABB off) |
-| `generatorChoose` | `[]` | 按类型覆盖权重 | per-type weight override |
-| `scaleByPartySize` | `true` | 按队伍人数缩放 Boss 血量 | scale boss HP by party size |
-| `mobSpawnRate` | `1.0` | 怪物生成率倍率 | mob spawn rate multiplier |
-| `maxMobsPerRoom` | `30` | 单房间怪物上限（半径 15 内） | max mobs per room (radius 15) |
-
-### 9.3 世界规则 / World Rules
-
-```yaml
-dungeonInstance:
-  keepInventory: false
-  deepCloneInventory: false
-  time: 0
-  dungeonTime: 1200
-  advanceTime: false
-  weather: clear
-  difficulty: normal
-  allowMobs: [all]
-  tntExplosion: deny
-  entityExplosion: deny
-  blockExplosion: deny
-  # P0
-  respawnMode: checkpoint
-  deathCooldown: 15
-  playerCooldown: 300
-  friendlyFire: false
-  autoPickup: true
-  teleportInvulnerable: 3
-  # P1
-  countdownWarn: [300, 180, 60, 30, 10]
-  timeoutAction: forceEnd
-  enterTitle: ""
-  leaveTitle: ""
-  roomProgress: true
-  bossDirection: false
-  soundVolume: 100
-  allowSpectatorAfterDeath: true
-  # P3
-  roomFog: false
-```
-
-| 键 / Key | 默认 / Default | 中文说明 | English |
-|---|---|---|---|
-| `keepInventory` | `false` | 死亡保留背包 | keep inventory on death |
-| `deepCloneInventory` | `false` | 备份并清空背包，离开恢复 | backup and clear inventory, restore on leave |
-| `time` | `0` | 限时秒数，0 不限 | time limit (s), 0 = unlimited |
-| `dungeonTime` | `1200` | 世界固定时间 (tick) | fixed world time (ticks) |
-| `advanceTime` | `false` | 时间自动推进 | advance time automatically |
-| `weather` | `clear` | `clear/rain/thunder` | weather |
-| `difficulty` | `normal` | 难度 | difficulty |
-| `allowMobs` | `[all]` | 允许怪物列表 | allowed mobs |
-| `tntExplosion` | `deny` | TNT 爆炸：`allow/damage_only/deny` | TNT explosion mode |
-| `entityExplosion` | `deny` | 实体爆炸模式 | entity explosion mode |
-| `blockExplosion` | `deny` | 方块爆炸模式 | block explosion mode |
-| `respawnMode` | `checkpoint` | `lobby/checkpoint/spectator` | respawn mode |
-| `deathCooldown` | `15` | 死亡复活冷却秒 | death respawn cooldown |
-| `playerCooldown` | `300` | 玩家入场冷却秒 | player entry cooldown |
-| `friendlyFire` | `false` | 允许友伤 | allow friendly fire |
-| `autoPickup` | `true` | 自动拾取 | auto pickup |
-| `teleportInvulnerable` | `3` | 传送无敌秒 | teleport invulnerability (s) |
-| `countdownWarn` | `[300,180,60,30,10]` | 倒计时提示点 | countdown warnings |
-| `timeoutAction` | `forceEnd` | `forceEnd/extend` | timeout action |
-| `enterTitle` | `""` | 进入 Title（`%dungeon%`） | enter title |
-| `leaveTitle` | `""` | 离开 Title | leave title |
-| `roomProgress` | `true` | ActionBar 房间进度 | ActionBar room progress |
-| `bossDirection` | `false` | ActionBar Boss 方向 | ActionBar boss direction |
-| `soundVolume` | `100` | 音效音量百分比 | sound volume |
-| `allowSpectatorAfterDeath` | `true` | 死后旁观（`spectator` 模式） | spectator after death |
-| `roomFog` | `false` | 房间迷雾动态视距 | room fog dynamic view distance |
-
-### 9.4 玩家配置 / Player Config
-
-```yaml
-dungeonInstance:
-  commandsAllowListType: white
-  commandsAllow: []
-  buildSettingsListType: white
-  buildSettings: []
-  breakSettingsListType: white
-  breakSettings: []
-  interactionSettingsListType: white
-  interactionSettings: []
-  bossBar: true
-  partyGlow: true
-```
-
-**中文：**白名单模式 `white` 表示仅列表允许，`black` 表示仅列表禁止。
-**English:** `white` = only listed items allowed; `black` = only listed items blocked.
-
-### 9.5 Boss 配置 / Boss Config
-
-```yaml
-dungeonInstance:
-  useMythicMobForBoss: false
-  mythicMobBossName: ""
-  bossType: [zombie]
-  bossNbt: ["{Health:100.0f}"]
-  bossHealthMultiplierPerPlayer: 1.5
-  bossPhase:
-    enabled: false
-    phases: []
-```
-
-**中文：**`bossHealthMultiplierPerPlayer` 在 `scaleByPartySize: true` 时生效，每多一名玩家 Boss 血量乘以此值。
-**English:** `bossHealthMultiplierPerPlayer` applies when `scaleByPartySize: true`; boss HP is multiplied by this value per extra player.
-
-### 9.6 经济与奖励 / Economy & Rewards
-
-```yaml
-dungeonInstance:
-  enterCost:
-    vault: {}
-    playerPoints: {}
-    consoleCommands: []
-  rewards:
-    vault: {}
-    playerPoints: {}
-    consoleCommands: []
-    firstClearBonus:
-      vault: {}
-      playerPoints: {}
-      consoleCommands: []
-    shareMode: each          # each/split
-    permissionMultiplier: {} # {himdungeons.reward.vip: 1.5}
-  failurePenalty:
-    vault: {}
-    playerPoints: {}
-    consoleCommands: []
-  stats:
-    trackFastestTime: true
-  leaderboard: false
-  lootTable:
-    enabled: false
-    tables: {}
-```
-
-**中文：**命令支持 `{player}` 占位符。`shareMode: each` 每人全额，`split` 平分。
-**English:** Commands support `{player}`. `shareMode: each` gives full amount to every player; `split` divides it.
-
-### 9.7 软依赖 / Soft Dependencies
-
-```yaml
-dungeonInstance:
-  allowParties: false
-  allowSlimefun: false
-  useMythicMobs: false
+  loot: 100 IRON_INGOT 8
+  loot: 50 GOLDEN_APPLE 1
+  loot: 10 DIAMOND_SWORD 1 sharpness=5
 ```
 
 ---
 
-## 10. 编辑器 GUI / Editor GUI
+## 11. 玩法配方 / Playstyle Recipes
 
-**中文：**`/dg edit` 打开主页面。
-**English:** `/dg edit` opens the main page.
-
-### 10.1 主页面 / Main Page
-
-| 图标 / Icon | 功能 / Function |
+| 玩法 / Playstyle | 关键配置 / Key Config |
 |---|---|
-| 书本 / Book | 修改根配置 / Edit global config |
-| 中继器 / Repeater | 钩子管理 / Hook manager |
-| 箱子 / Chest | 地牢实例配置 / Instance config |
-| 红石 / Redstone | 重载插件 / Reload plugin |
-| 指南针 / Compass | 地牢选择 / Dungeon selection |
+| Roguelike 爬塔 / tower climb | `structureChoose` + `respawnMode: checkpoint` |
+| 多人副本 / raid | `allowParties` + `scaleByPartySize` |
+| 限时挑战 / timed run | `dungeonTime` + `timeoutAction` |
+| 解谜 / puzzle | `BlockInteract` 钩子 + `blockMarks` |
+| 守点 / defense | `allowMobs` + `maxMobsPerRoom` |
+| 自定义 Boss / boss fight | `bossType` + `bossNbt` + `BossSpawn` 钩子 |
+| 剧情推进 / story | 房间脚本 + `ObjectiveComplete` 事件 |
+| 赛季排行 / season rank | `storage` 分桶 + PlaceholderAPI |
 
-### 10.2 实例编辑 / Instance Editor
-
-**中文：**添加/移除房间、门、箱子、出生点、存档点；配置分类页；生成测试世界。
-**English:** Add/remove rooms, doors, chests, spawn points, checkpoints; config category pages; generate test world.
-
-### 10.3 配置分类 / Config Categories
-
-| 分类 / Category | 内容 / Content |
-|---|---|
-| 实例根配置 / Root | `enable` / `displayName` / `msgPrefix` / `lobby` |
-| 生成算法 / Generation | 房间数 / 深度 / AABB / 复用 / 队伍缩放 / 怪物率 |
-| 世界规则 / World | 时间 / 天气 / 难度 / 爆炸 / 重生 / 冷却 / 无敌 / 迷雾 |
-| 玩家配置 / Player | 白名单 / Boss 血条 / 队友发光 |
-| Boss 配置 / Boss | MythicMobs / 类型 / 血量倍率 / 分阶段 |
-| 经济与奖励 / Economy | 入场费 / 奖励 / 首通 / 分配 / 倍率 / 失败惩罚 / 战利品表 |
-| 软依赖 / Soft | Parties / Slimefun / MythicMobs |
-
-### 10.4 字段交互 / Field Interaction
-
-**中文：**布尔左键切换；数字/字符串左键输入；列表左键打开编辑器；枚举左键循环；嵌套结构提示手动编辑。
-**English:** Booleans toggle on left-click; numbers/strings open chat input; lists open editor; enums cycle on left-click; complex structures prompt to edit `config.yml` manually.
-
-**中文：**聊天输入支持 `cancel` 取消。
-**English:** Chat input supports `cancel` to abort.
+同一个地牢目录可以被复制成多个玩法，只改 `config.yml` 即可。
+One dungeon folder can be cloned into multiple playstyles by only changing `config.yml`.
 
 ---
 
-## 11. 钩子系统 / Hook System
+## 12. 扩展 API / Extension API
 
-**中文：**23 个生命周期钩子，通过 `DungeonHookRegistry` 注册和触发。单个监听器异常隔离，不影响其他监听器。
-**English:** 23 lifecycle hooks registered and fired via `DungeonHookRegistry`. Exceptions in one listener are isolated from others.
+### 12.1 Bukkit 事件 / Events
 
-| 分组 / Group | 钩子 / Hooks |
-|---|---|
-| L1 实例 / Instance | `BeforeCreateWorld`, `AfterCreateWorld`, `BeforeGenerate`, `AfterGenerate`, `BeforePaste`, `AfterPaste`, `DungeonReady`, `BeforeDestroy`, `AfterDestroy` |
-| L2 房间 / Room | `RoomSelect`, `RoomPlaced`, `RoomPasted`, `ChestFill` |
-| L3 玩家 / Player | `BeforeEnter`, `AfterEnter`, `BeforeLeave`, `AfterLeave`, `Finish`, `Offline`, `Online` |
-| L4 Boss | `BossSpawn`, `BossDefeat` |
+包 `com.him.dungeons.api.event`，共 14 个事件；可取消事件继承 `CancellableHimDungeonsEvent`。
+Package `com.him.dungeons.api.event`, 14 events; cancellable ones extend `CancellableHimDungeonsEvent`.
 
-**中文：**注册示例：
-**English:** Registration example:
+| 事件 / Event | 触发时机 / When | 可取消 / Cancellable |
+|---|---|---|
+| `PlayerEnterDungeonEvent` | 玩家进入前 / before enter | ✅ |
+| `PlayerLeaveDungeonEvent` | 玩家离开前 / before leave | ✅ |
+| `DungeonReadyEvent` | 实例就绪、传送前 / ready | ❌ |
+| `DungeonFinishEvent` | 结算完成、奖励已发 / finished | ❌ |
+| `DungeonBossSpawnEvent` | Boss 生成、注册前 / boss spawn | ✅（可替换实体 / can replace） |
+| `DungeonBossDefeatEvent` | Boss 死亡 / boss defeated | ❌ |
+| `DungeonBlockInteractEvent` | 玩家交互方块 / interact | ✅ |
+| `DungeonBlockPlaceEvent` | 玩家放置方块 / place | ✅ |
+| `DungeonBlockBreakEvent` | 玩家破坏方块 / break | ✅ |
+| `DungeonEntityDeathEvent` | 实体死亡 / entity death | ✅ |
+| `DungeonRegionEnterEvent` | 进入房间区域 / region enter | ❌ |
+| `DungeonRegionLeaveEvent` | 离开房间区域 / region leave | ❌ |
+| `DungeonObjectiveCompleteEvent` | 主目标完成 / objective complete | ❌ |
+| `DungeonObjectiveFailEvent` | 主目标失败 / objective fail | ❌ |
 
 ```java
-DungeonHookRegistry reg = HimDungeons.getInstance().getHookRegistry();
+@EventHandler
+public void onEnter(PlayerEnterDungeonEvent e) {
+    if (e.getPlayer().hasPermission("vip.skip")) return;
+    e.setCancelled(true);   // 否决进入 / deny entry
+}
+```
 
-reg.onBeforeEnter(ctx -> {
-    if (ctx.player.getLevel() < 10) {
-        ctx.cancelled = true;
-        ctx.player.sendMessage("§c需要 10 级才能进入 / Requires level 10");
+### 12.2 钩子 / Hooks
+
+包 `com.him.dungeons.api.hook`，共 30 个钩子，按 L1~L5 分级；通过 `DungeonHookRegistry` 注册。
+Package `com.him.dungeons.api.hook`, 30 hooks in levels L1–L5, registered via `DungeonHookRegistry`.
+
+| 级别 / Level | 钩子 / Hooks |
+|---|---|
+| L1 实例 / instance | `BeforeCreateWorld`、`AfterCreateWorld`、`BeforeGenerate`、`AfterGenerate`、`BeforePaste`、`AfterPaste`、`DungeonReady`、`BeforeDestroy`、`AfterDestroy` |
+| L2 房间 / room | `RoomSelect`、`RoomPlaced`、`RoomPasted`、`ChestFill`、`BlockInteract`、`BlockPlace`、`BlockBreak`、`EntityDeath`、`RegionEnter`、`RegionLeave` |
+| L3 玩家 / player | `BeforeEnter`、`AfterEnter`、`BeforeLeave`、`AfterLeave`、`Finish`、`Offline`、`Online` |
+| L4 Boss | `BossSpawn`、`BossDefeat` |
+| L5 目标 / objective | `ObjectiveComplete`、`ObjectiveFail` |
+
+同一事件按注册顺序执行；单个钩子抛异常会被隔离，不影响主流程与其他钩子。
+Hooks run in registration order; an exception in one hook is isolated and does not affect the main flow.
+
+```java
+HimDungeons plugin = HimDungeons.getInstance();
+
+DungeonHooks.RoomSelect selector = ctx -> {
+    if (ctx.poolType.equals("normal") && ctx.dungeon.attrs.containsKey("noCombat")) {
+        ctx.rejected = true;          // 否决候选 / reject candidate
     }
-});
+};
+plugin.getHookRegistry().onRoomSelect(selector);
+
+// 卸载 / unregister
+plugin.getHookRegistry().offRoomSelect(selector);
 ```
 
-**中文：**通过 `/dg edit` → 钩子管理可查看当前接入的钩子并按类型清空。
-**English:** Use `/dg edit` → Hook Manager to view registered hooks and clear by type.
+### 12.3 DungeonAPI
+
+静态便捷方法，对非地牢玩家安全返回（null / false / 0）。
+Static helpers, safe for players not in a dungeon (null / false / 0).
+
+```java
+import com.him.dungeons.api.DungeonAPI;
+
+if (DungeonAPI.inDungeon(player)) {
+    DungeonAPI.markObjectiveComplete(player);          // 完成主目标
+    DungeonAPI.completeSubObjective(player, "lever");  // 子目标
+    int diamonds = DungeonAPI.countBlocks(player, Material.DIAMOND_BLOCK);
+    DungeonAPI.markBlock(player, loc, "plate");        // 方块标记
+    DungeonAPI.addMobsKilled(player, 10);              // 外部汇报统计
+    DungeonAPI.failDungeon(player, "time out");        // 失败
+}
+```
+
+### 12.4 BossAPI
+
+供脚本 / 外部查询 Boss 位置与血量。
+Query boss position and health from scripts or other plugins.
+
+```java
+import com.him.dungeons.api.BossAPI;
+
+double hp = BossAPI.getBossHealth(player);
+String world = BossAPI.getBossWorld(player);
+double x = BossAPI.getBossX(player);
+```
+
+### 12.5 PlaceholderAPI
+
+标识 `himdungeons`，高频变量读内存快照，不卡主线程。
+Identifier `himdungeons`; hot placeholders read an in-memory snapshot.
+
+| 占位符 / Placeholder | 含义 / Meaning |
+|---|---|
+| `%himdungeons_in_dungeon%` | 是否在地牢 / in dungeon |
+| `%himdungeons_dungeon_name%` | 地牢名 / dungeon name |
+| `%himdungeons_remaining_seconds%` | 剩余秒数 / seconds left |
+| `%himdungeons_room_progress%` | 房间进度 `done/total` |
+| `%himdungeons_team_size%` | 队伍人数 / team size |
+| `%himdungeons_boss_hp_percent%` | Boss 血量百分比 / boss HP % |
+| `%himdungeons_wins_<dungeon>%` | 通关次数 / wins |
+| `%himdungeons_runs_<dungeon>%` | 总场次 / runs |
+| `%himdungeons_fastest_<dungeon>%` | 最快纪录 / fastest |
+| `%himdungeons_rank_fastest_<dungeon>%` | 最快排名 / fastest rank |
+| `%himdungeons_rank_wins_<dungeon>%` | 胜场排名 / wins rank |
 
 ---
 
-## 12. 多语言 / i18n
+## 13. attrs 共享上下文 / Shared attrs
 
-**中文：**
-- 语言文件：`plugins/HimDungeons/lang/<code>.yml`
-- 切换全局：`/dg lang en_US`
-- 按客户端切换：`config.yml` 里 `language.useClientLocale: true`
-- 回退链：当前 → `en_US` → `zh_CN` → key 原文
-- 新增语言：复制 `zh_CN.yml` → 翻译 → `/dg reload`
+`DungeonContext.attrs` 是钩子之间**唯一推荐的共享状态通道**，线程安全，生命周期与实例一致。
+`DungeonContext.attrs` is the **recommended shared-state channel** between hooks: thread-safe, with the same lifetime as the instance.
 
-**English:**
-- Language files: `plugins/HimDungeons/lang/<code>.yml`
-- Global switch: `/dg lang en_US`
-- Per-client switch: set `language.useClientLocale: true` in `config.yml`
-- Fallback chain: current → `en_US` → `zh_CN` → raw key
-- Adding a language: copy `zh_CN.yml` → translate → `/dg reload`
+```java
+// 写入 / write
+ctx.attrs.put("boss_defeated", true);
+ctx.attrs.put("difficultyTier", 3);
 
-**中文：**前缀优先级：玩家所在地牢实例的 `msgPrefix` → 全局 `msgPrefix`。
-**English:** Prefix priority: instance `msgPrefix` (if player is inside that dungeon world) → global `msgPrefix`.
+// 读取 / read
+Object v = ctx.attrs.get("difficultyTier");
+boolean done = Boolean.TRUE.equals(ctx.attrs.get("boss_defeated"));
+```
+
+约定：key 用 `snake_case`，只放可序列化的小对象；不要用它传递实体 / 世界等不可变引用。
+Convention: use `snake_case` keys and small serializable values; never store entities or worlds here.
 
 ---
 
-## 13. 软依赖 / Soft Dependencies
+## 14. HimDSL 脚本 / Scripting
 
-**中文：**以下插件为可选依赖，未安装时对应功能自动降级。
-**English:** The following plugins are optional; if absent, corresponding features gracefully degrade.
+内置脚本引擎（原生 HimDSL 存在时自动休眠，零冲突），脚本目录 `plugins/HimDungeons/himdsl/`。
+The embedded scripting engine (sleeps automatically when native HimDSL is present, zero conflict); scripts live in `plugins/HimDungeons/himdsl/`.
 
-| 插件 / Plugin | 中文作用 | English |
-|---|---|---|
-| **Vault** | 经济奖励 / 入场费 | Economy rewards / entry cost |
-| **PlayerPoints** | 点券奖励 / 入场费 | Points rewards / entry cost |
-| **Parties** | Party 模式组队 | Party mode grouping |
-| **MythicMobs** | 自定义 Boss / 物品判断 | Custom boss / item check |
-| **Slimefun** | Slimefun 物品拦截 | Slimefun item interception |
-| **PlaceholderAPI** | 占位符扩展（预留） | Placeholder extension (reserved) |
+Other HimDSL Wiki [click](https://github.com/HimxhMC/HimDSL/wiki)
 
-**中文：**MythicMobs 自动识别 v4 (`io.lumine.xikage`) 和 v5 (`io.lumine.mythic`) 两套 API。
-**English:** MythicMobs v4 (`io.lumine.xikage`) and v5 (`io.lumine.mythic`) APIs are auto-detected.
+### 14.1 结构体 / Structs
 
----
+```hs
+struct Base {
+    int a;
+    { a = 1; }                       // 初始化块 / initializer block
+    Base() { a = 2; }
+    Base(int v) { this(); a = v; }   // this() 委托 / delegate
+    ~Base() { }                      // 析构 / destructor
+    int calc() { return a; }
+};
 
-## 14. 高级功能 / Advanced
+struct Mid extends Base {
+    int b;
+    Mid(int v) { super(v); b = 2; }  // super(...) 构造链
+    int calc() { return super.calc() + b; }
+};
 
-### 14.1 战利品表 / Loot Tables
+struct Leaf extends Mid, java.util.Observer {   // 多继承 / multiple inheritance
+    int c;
+    Leaf(int v) { super(v); c = 3; }
+    int calc() { return super.calc() + c; }
+};
 
-**中文：**在 `dungeonInstance.lootTable.tables` 中定义命名表，在 `_chest.yml` 中用 `@tableName [count]` 引用。
-**English:** Define named tables in `dungeonInstance.lootTable.tables` and reference them in `_chest.yml` via `@tableName [count]`.
-
-```yaml
-dungeonInstance:
-  lootTable:
-    enabled: true
-    tables:
-      common:
-        - "60 IRON_INGOT 3"
-        - "40 GOLD_INGOT 2"
-        - "20 DIAMOND 1"
-      rare:
-        - "10 NETHERITE_INGOT 1"
-      boss:
-        - "100 DIAMOND 5"
+int main() {
+    Leaf l = new Leaf(10);
+    print("calc=" + l.calc());       // 15
+    return 0;
+}
 ```
 
-```yaml
-# _chest.yml
-chests:
-  - pos: [1, 2, 3]
-    loot: "@common"
-  - pos: [4, 5, 6]
-    loot: "@rare 2"
-  - pos: [7, 8, 9]
-    loot: "50 EMERALD 4"   # 直接写仍兼容 / direct loot still works
-```
+支持：构造函数、`this()`、`super(...)`、`super.method()`、`~Type()` 析构、初始化块、多继承、菱形去重、函数式接口适配（JDK Proxy）。
+Supports constructors, `this()`, `super(...)`, `super.method()`, `~Type()` destructors, initializer blocks, multiple inheritance, diamond deduplication, and functional-interface adaptation (JDK Proxy).
 
-### 14.2 Boss 分阶段 / Boss Phases
+### 14.2 内置函数 / Builtins
 
-**中文：**按血量百分比阈值触发 Title、音效、命令。
-**English:** Trigger titles, sounds, and commands at HP percentage thresholds.
+`print` / `say` / `runScript`（同步）/ `runAsync`（后台单线程）/ `runcmd` / `sleep` / 数学与字符串函数 / `vector` / `set` / `map` / 文件读写等。
+`print`, `say`, `runScript` (sync), `runAsync` (background single thread), `runcmd`, `sleep`, math & string helpers, `vector`, `set`, `map`, file IO, and more.
 
-```yaml
-dungeonInstance:
-  bossPhase:
-    enabled: true
-    phases:
-      - threshold: 75
-        title: "&c%name% &7进入 &c第二阶段&7！"
-        subtitle: "&e小心，它变强了"
-        sound: ENTITY_WITHER_SPAWN
-        commands:
-          - "mm skills cast %boss% Phase2 @self"
-      - threshold: 25
-        title: "&4%name% &7狂暴！"
-        sound: ENTITY_WITHER_DEATH
-        commands:
-          - "mm skills cast %boss% Enrage @self"
-```
+### 14.3 自动化 / Automation
 
-**中文：**支持占位符 `%name%`（Boss 类型）、`%phase%`（阶段序号）、`%boss%`（命令中用）、`%world%`（命令中用）。血量跨越多个阈值时依次触发。
-**English:** Supports placeholders `%name%` (boss type), `%phase%` (phase number), `%boss%` (commands), `%world%` (commands). Multiple thresholds crossed in one hit fire sequentially.
+- 地牢启动自动执行 `<dungeon>/code/**/*.himdsl`。
+- 服务器启动 40 tick 后执行 `himdsl/onServerLoad.himdsl`（存在才跑）。
+- 删除 `onServerLoad.himdsl` 即可关闭启动自动执行。
+Dungeon start auto-runs `<dungeon>/code/**/*.himdsl`; server start runs `himdsl/onServerLoad.himdsl` after 40 ticks if present. Delete that file to disable it.
 
-### 14.3 排行榜 / Leaderboard
+### 14.4 安全 / Security
 
-**中文：**启用 `leaderboard: true` 和 `stats.trackFastestTime: true`，`/dg leaderboard <地牢名>` 打开 GUI，可在"最快通关"和"最多通关"间切换。
-**English:** Enable `leaderboard: true` and `stats.trackFastestTime: true`. Run `/dg leaderboard <dungeon>` to open a GUI, switchable between Fastest Clear and Most Clears.
-
-### 14.4 房间迷雾 / Room Fog
-
-**中文：**`roomFog: true` 时按玩家所在房间尺寸动态调整客户端视距，离开地牢时恢复。
-**English:** With `roomFog: true`, the client view distance is dynamically adjusted based on the player's room size and restored on leaving.
+内置版强制禁用 `Runtime` / `ProcessBuilder` / `System` / `Thread` / `ClassLoader` / 反射 / `java.net.*` / `javax.*` / `sun.*`，不受 `trusted` 或配置影响。
+The embedded edition hard-blocks `Runtime`, `ProcessBuilder`, `System`, `Thread`, `ClassLoader`, reflection, `java.net.*`, `javax.*`, `sun.*`, regardless of `trusted` or config.
 
 ---
 
 ## 15. 常见问题 / FAQ
 
-**Q1: 房间重叠？ / Rooms overlap?**
-**中文：**检查 `useAabb: true`；若关闭 AABB，请用 `disconnectedRoomDistance` 设置间距。
-**English:** Check `useAabb: true`. If AABB is off, use `disconnectedRoomDistance`.
+**Q：升级后提示 Missing lang key？**
+A：启动或 `/dg reload` 会自动补齐，无需删除语言文件。
+**Q: Missing lang key after upgrade?**
+A: It is merged automatically on startup or `/dg reload`; do not delete language files.
 
-**Q2: 门对接不上？ / Doors don't connect?**
-**中文：**检查朝向是否相反、锚点是否相邻、类型是否一致。
-**English:** Check that facings are opposite, anchors are adjacent, and types match.
+**Q：脚本书本打不开？**
+A：需要 OP + 创造 + `himdungeons.script.edit` + `himdungeons.admin`；若客户端不直接打开，书本会进入背包，右键即可。
+**Q: The script book does not open?**
+A: Requires OP + Creative + `himdungeons.script.edit` + `himdungeons.admin`; if it does not open directly, the book is placed in your inventory — right-click it.
 
-**Q3: 玩家掉入虚空？ / Players fall into the void?**
-**中文：**start 房间的 `_spawn.yml` 未配置或坐标错误。
-**English:** Missing or incorrect `_spawn.yml` in the start room.
+**Q：房间没被生成？**
+A：检查 `use` 与 `structureChoose` 权重，`size` 必须能放进原理图。
+**Q: A room is not generated?**
+A: Check `use` and `structureChoose` weights, and make sure `size` fits the schematic.
 
-**Q4: Boss 不生成？ / Boss doesn't spawn?**
-**中文：**检查 boss 房间、`bossType`/`bossNbt`、`mythicMobBossName` 是否正确。
-**English:** Check the boss room, `bossType`/`bossNbt`, and `mythicMobBossName`.
-
-**Q5: 玩家背包丢失？ / Player inventory lost?**
-**中文：**启用 `deepCloneInventory: true` 时插件备份背包；崩溃后重启会自动恢复。检查 `backup.db`。
-**English:** With `deepCloneInventory: true`, the plugin backs up inventories and restores on crash. Check `backup.db`.
-
-**Q6: 地牢世界残留？ / Dungeon worlds remain?**
-**中文：**`/dg list` 找到实例 → `/dg forceend <世界名>`。
-**English:** `/dg list` to find the instance → `/dg forceend <world>`.
-
-**Q7: 房间不生成？ / Room never generates?**
-**中文：**检查 `structureChoose`、`/dg validate` 结果、`.schem` 和 `_door.yml` 是否存在。
-**English:** Check `structureChoose`, `/dg validate` results, and existence of `.schem` and `_door.yml`.
-
-**Q8: 提示 "Missing lang key"？ / "Missing lang key"?**
-**中文：**语言文件缺 key，补齐 `en_US.yml` 或切回 `zh_CN`。
-**English:** The lang file lacks the key; fill in `en_US.yml` or switch back to `zh_CN`.
-
-**Q9: Party 模式不工作？ / Party mode not working?**
-**中文：**确认 Parties 已安装、`allowParties: true`、队伍有在线成员。
-**English:** Confirm Parties is installed, `allowParties: true`, and the party has online members.
-
-**Q10: MythicMobs Boss 不生效？ / MythicMobs boss not working?**
-**中文：**v4/v5 自动识别，但需版本匹配；失败会降级到原版，检查 Debug 输出。
-**English:** v4/v5 auto-detection requires a matching version; falls back to vanilla on failure — check Debug output.
-
-**Q11: 如何备份？ / How to back up?**
-**中文：**直接备份整个 `plugins/HimDungeons/` 目录。
-**English:** Back up the entire `plugins/HimDungeons/` directory.
-
-**Q12: 如何升级？ / How to upgrade?**
-**中文：**备份 → 替换 JAR → 启动（自动迁移配置）→ `/dg reload`。
-**English:** Back up → replace JAR → start server (config auto-migrated) → `/dg reload`.
+**Q：如何只改玩法不动代码？**
+A：复制地牢目录，只改 `config.yml`；复杂逻辑用 `<dungeon>/code` 脚本。
+**Q: How to change gameplay without code?**
+A: Clone the dungeon folder and edit `config.yml`; put complex logic in `<dungeon>/code` scripts.
 
 ---
 
-> **最后更新 / Last Updated:** 版本 / Version 4.0 · i18n + P0–P3 Config + Editor GUI
+## 16. 已知限制 / Known Limitations
+
+- 脚本异步线程中不要操作世界 / 实体（非线程安全）。
+- 内置版 `java.io` / `java.nio` 的读操作未纳入 FS 能力检查。
+- 书本分页 `safe` 模式约 14 字符/行，长脚本页数较多；超过 100 页会截断。
+- 语言文件保存不保留注释（只增不覆盖 key）。
+- 打包名 `HimDungeons-6.0.jar`，旧 `...SNAPSHOT.jar` 不再使用。
+
+Async script threads must not touch worlds/entities (not thread-safe). The embedded edition does not gate `java.io`/`java.nio` reads behind FS capabilities. `safe` pagination is ~14 chars/line and truncates beyond 100 pages. Language-file saves do not preserve comments (keys are add-only). The artifact is `HimDungeons-6.0.jar`; older `...SNAPSHOT.jar` builds are obsolete.
